@@ -32,7 +32,7 @@
     "border-b border-amber-400/40 bg-amber-950/90 px-4 py-2 text-center text-xs text-amber-100";
   notice.setAttribute("role", "status");
   notice.innerHTML =
-    '<strong class="font-mono tracking-wider text-amber-300">STATIC GITHUB PAGES PREVIEW</strong>' +
+    '<strong class="font-mono tracking-wider text-amber-300">STATIC DEMO PREVIEW</strong>' +
     '<span class="ml-2">All metrics and alerts are simulated. Live video, AI processing, uploads, reviews, and persistence require the FastAPI backend.</span>';
   document.body.prepend(notice);
 
@@ -121,7 +121,7 @@
     const element = byId(id);
     if (!element) return;
     element.disabled = true;
-    element.title = "Unavailable in the static GitHub Pages preview.";
+    element.title = "Unavailable in the STATIC DEMO PREVIEW.";
   };
   [
     "drawZoneBtn",
@@ -141,7 +141,7 @@
   }
 
   const sourceMessage = byId("sourceFeedbackMsg");
-  if (sourceMessage) sourceMessage.textContent = "Backend unavailable on GitHub Pages";
+  if (sourceMessage) sourceMessage.textContent = "Backend unavailable in static demo mode";
   const zoneMessage = byId("zoneFeedbackMsg");
   if (zoneMessage) zoneMessage.textContent = "Static preview";
 
