@@ -19,9 +19,7 @@ def build_static_preview() -> None:
     shutil.copyfile(FRONTEND_DIR / "index.html", SITE_DIR / "index.html")
     shutil.copyfile(FRONTEND_DIR / "style.css", STATIC_DIR / "style.css")
     shutil.copyfile(FRONTEND_DIR / "pages-demo.js", STATIC_DIR / "app.js")
-    sample_video_dir = SITE_DIR / "sample_videos"
-    sample_video_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(SAMPLE_VIDEO, sample_video_dir / SAMPLE_VIDEO.name)
+    shutil.copyfile(SAMPLE_VIDEO, STATIC_DIR / SAMPLE_VIDEO.name)
 
     index_path = SITE_DIR / "index.html"
     html = index_path.read_text(encoding="utf-8")

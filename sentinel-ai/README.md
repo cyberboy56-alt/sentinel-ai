@@ -27,7 +27,7 @@ sentinel-ai/
 
 ### Static Render Preview
 
-The free Render site supports local browser playback of the bundled synthetic clip and videos selected from the current device. Selected files are not uploaded, and the static site does not run AI detection or update alerts from the video. Use the FastAPI app below for full processing and server-side uploads. The build publishes `sample_videos/demo_intrusion_preview.mp4` with the static assets.
+The free Render site supports local browser playback of the bundled synthetic clip and videos selected from the current device. Selected files are not uploaded, and the static site does not run AI detection or update alerts from the video. Use the FastAPI app below for full processing and server-side uploads. The build copies `sample_videos/demo_intrusion_preview.mp4` to `site/static/demo_intrusion_preview.mp4`.
 
 ### Pipeline Flow
 1. **Detection & Multi-Object Tracking (`detector.py`)**:
