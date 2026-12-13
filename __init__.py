@@ -1,1 +1,0 @@
-"""SentinelAI backend package."""
