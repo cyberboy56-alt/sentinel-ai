@@ -1,0 +1,64 @@
+name: Deploy SentinelAI static preview
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "sentinel-ai/frontend/**"
+      - ".github/workflows/sentinelai-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Assemble static preview
+        shell: bash
+        run: |
+          mkdir -p site/static
+          cp sentinel-ai/frontend/index.html site/index.html
+          cp sentinel-ai/frontend/style.css site/static/style.css
+          cp sentinel-ai/frontend/pages-demo.js site/static/app.js
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          page = Path("site/index.html")
+          html = page.read_text(encoding="utf-8")
+          html = html.replace('href="/static/style.css"', 'href="./static/style.css"')
+          html = html.replace('src="/static/app.js"', 'src="./static/app.js"')
+          html = re.sub(r'\s+src="/video_feed"', "", html)
+          page.write_text(html, encoding="utf-8")
+          PY
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
