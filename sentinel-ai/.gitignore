@@ -5,9 +5,11 @@ __pycache__/
 *.db-shm
 *.db-wal
 *.pt
+site/
 
 sample_videos/*
 !sample_videos/.gitkeep
+!sample_videos/demo_intrusion_preview.mp4
 
 snapshots/*
 !snapshots/.gitkeep
