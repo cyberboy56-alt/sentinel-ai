@@ -215,7 +215,7 @@
     demoButton.removeAttribute("title");
     demoButton.addEventListener("click", () => {
       setLocalVideoPreview(
-        "./sample_videos/demo_intrusion_preview.mp4",
+        "./static/demo_intrusion_preview.mp4",
         "Sample demo clip"
       );
     });
