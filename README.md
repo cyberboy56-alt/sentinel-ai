@@ -2,6 +2,10 @@
 
 > **Doomsnight 2026 Problem Statement #04:** Distinguishing genuine security threats from normal surveillance activity using multi-signal behavioral computer vision, context-aware risk scoring, and human-in-the-loop Security Operations Center (SOC) triage.
 
+## GitHub Pages Preview
+
+The static dashboard preview is published at [SentinelAI on GitHub Pages](https://cyberboy56-alt.github.io/sentinel-ai/). Its metrics, alerts, and surveillance schematic are simulated. GitHub Pages cannot run the FastAPI/YOLO backend, live video, uploads, review endpoints, WebSocket alerts, or persistent storage. Run the full application locally using the setup instructions below.
+
 ---
 
 ## 1. Architecture Overview
