@@ -6,6 +6,8 @@ on:
       - main
     paths:
       - "sentinel-ai/frontend/**"
+      - "sentinel-ai/build_static_preview.py"
+      - "sentinel-ai/sample_videos/demo_intrusion_preview.mp4"
       - ".github/workflows/sentinelai-pages.yml"
   workflow_dispatch:
 
@@ -27,23 +29,8 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Assemble static preview
-        shell: bash
-        run: |
-          mkdir -p site/static
-          cp sentinel-ai/frontend/index.html site/index.html
-          cp sentinel-ai/frontend/style.css site/static/style.css
-          cp sentinel-ai/frontend/pages-demo.js site/static/app.js
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-
-          page = Path("site/index.html")
-          html = page.read_text(encoding="utf-8")
-          html = html.replace('href="/static/style.css"', 'href="./static/style.css"')
-          html = html.replace('src="/static/app.js"', 'src="./static/app.js"')
-          html = re.sub(r'\s+src="/video_feed"', "", html)
-          page.write_text(html, encoding="utf-8")
-          PY
+        run: python3 build_static_preview.py
+        working-directory: sentinel-ai
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
@@ -51,7 +38,7 @@ jobs:
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ./site
+          path: ./sentinel-ai/site
 
   deploy:
     needs: build
