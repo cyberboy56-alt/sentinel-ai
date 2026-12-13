@@ -33,7 +33,7 @@
   notice.setAttribute("role", "status");
   notice.innerHTML =
     '<strong class="font-mono tracking-wider text-amber-300">STATIC DEMO PREVIEW</strong>' +
-    '<span class="ml-2">All metrics and alerts are simulated. Live video, AI processing, uploads, reviews, and persistence require the FastAPI backend.</span>';
+    '<span class="ml-2">Metrics and alerts are simulated. Demo and selected videos play locally in your browser; no video is uploaded or analyzed.</span>';
   document.body.prepend(notice);
 
   const updateClock = () => {
@@ -68,6 +68,8 @@
   const wsText = byId("wsText");
   if (wsText) wsText.textContent = "STATIC PREVIEW";
 
+  let previewVideo = null;
+  let placeholderScene = null;
   const feed = byId("feedContainer");
   if (feed) {
     const video = byId("videoStream");
@@ -108,6 +110,16 @@
       <div class="absolute left-3 top-3 rounded border border-amber-400/50 bg-amber-950/80 px-2 py-1 font-mono text-[10px] tracking-wider text-amber-200">SIMULATED SCENARIO</div>
     `;
     feed.appendChild(scene);
+    placeholderScene = scene;
+
+    previewVideo = document.createElement("video");
+    previewVideo.className = "absolute inset-0 z-10 h-full w-full bg-black object-contain";
+    previewVideo.controls = true;
+    previewVideo.playsInline = true;
+    previewVideo.preload = "metadata";
+    previewVideo.hidden = true;
+    previewVideo.setAttribute("aria-label", "Local video preview; no AI analysis");
+    feed.appendChild(previewVideo);
   }
 
   const tracks = byId("activeTracksContainer");
@@ -129,21 +141,105 @@
     "resetZoneBtn",
     "afterHoursToggle",
     "dwellSlider",
-    "srcDemoBtn",
     "srcWebcamBtn",
-    "videoUploadInput",
   ].forEach(disableControl);
 
   const uploadLabel = document.querySelector('label[for="videoUploadInput"]');
   if (uploadLabel) {
-    uploadLabel.classList.add("cursor-not-allowed", "opacity-50");
-    uploadLabel.title = "Video uploads require the FastAPI backend.";
+    uploadLabel.classList.remove("cursor-not-allowed", "opacity-50");
+    uploadLabel.title = "Preview this video locally; it is not uploaded or analyzed.";
   }
 
   const sourceMessage = byId("sourceFeedbackMsg");
-  if (sourceMessage) sourceMessage.textContent = "Backend unavailable in static demo mode";
+  if (sourceMessage) sourceMessage.textContent = "Static mode: local playback only";
   const zoneMessage = byId("zoneFeedbackMsg");
   if (zoneMessage) zoneMessage.textContent = "Static preview";
+
+  let activeFileUrl = null;
+  let currentPreviewName = "";
+  const setSourceStatus = (message, isError = false) => {
+    if (!sourceMessage) return;
+    sourceMessage.textContent = message;
+    sourceMessage.className = `text-[11px] font-mono ${
+      isError ? "text-red-400" : "text-emerald-400"
+    }`;
+  };
+  const setLocalVideoPreview = (src, name, isObjectUrl = false) => {
+    if (!previewVideo) {
+      setSourceStatus("Video preview is unavailable in this browser.", true);
+      return;
+    }
+
+    if (activeFileUrl) URL.revokeObjectURL(activeFileUrl);
+    activeFileUrl = isObjectUrl ? src : null;
+    currentPreviewName = name;
+    previewVideo.src = src;
+    previewVideo.hidden = false;
+    if (placeholderScene) placeholderScene.classList.add("hidden");
+    const sourceLabel = byId("kpiSourceLabel");
+    if (sourceLabel) sourceLabel.textContent = `Source: ${name} (local preview)`;
+
+    setSourceStatus(`Loading ${name} · local preview only`);
+    previewVideo.load();
+    const playRequest = previewVideo.play();
+    if (playRequest && typeof playRequest.then === "function") {
+      playRequest
+        .then(() => setSourceStatus(`Playing ${name} · local preview only`))
+        .catch(() => {
+          if (!previewVideo.error) {
+            setSourceStatus(`Ready: ${name}. Press Play to start.`);
+          }
+        });
+    }
+  };
+
+  if (previewVideo) {
+    previewVideo.addEventListener("error", () => {
+      setSourceStatus(
+        `Unable to play ${currentPreviewName} in this browser. Try a browser-supported MP4 or WebM video.`,
+        true
+      );
+    });
+    window.addEventListener(
+      "pagehide",
+      () => {
+        if (activeFileUrl) URL.revokeObjectURL(activeFileUrl);
+      },
+      { once: true }
+    );
+  }
+
+  const demoButton = byId("srcDemoBtn");
+  if (demoButton) {
+    demoButton.disabled = false;
+    demoButton.removeAttribute("title");
+    demoButton.addEventListener("click", () => {
+      setLocalVideoPreview(
+        "./sample_videos/demo_intrusion_preview.mp4",
+        "Sample demo clip"
+      );
+    });
+  }
+
+  const videoUploadInput = byId("videoUploadInput");
+  if (videoUploadInput) {
+    videoUploadInput.disabled = false;
+    videoUploadInput.addEventListener("change", (event) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const supportedVideo =
+        file.type.startsWith("video/") || /\.(mp4|avi|mov|mkv|webm)$/i.test(file.name);
+      if (!supportedVideo) {
+        setSourceStatus("Choose a supported video file.", true);
+        videoUploadInput.value = "";
+        return;
+      }
+
+      setLocalVideoPreview(URL.createObjectURL(file), file.name, true);
+      videoUploadInput.value = "";
+    });
+  }
 
   const alertQueue = byId("alertQueueList");
   const filterTabs = byId("alertFilterTabs");
