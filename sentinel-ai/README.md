@@ -4,7 +4,15 @@
 
 ## GitHub Pages Preview
 
-The static dashboard preview is published at [SentinelAI on GitHub Pages](https://cyberboy56-alt.github.io/sentinel-ai/). Its metrics, alerts, and surveillance schematic are simulated. GitHub Pages cannot run the FastAPI/YOLO backend, live video, uploads, review endpoints, WebSocket alerts, or persistent storage. Run the full application locally using the setup instructions below.
+The dashboard is published at [SentinelAI on GitHub Pages](https://cyberboy56-alt.github.io/sentinel-ai/). The static preview runs object detection, pose analysis, tracking, zone checks, and risk scoring in the visitor's browser. It does not need a Python API or a GitHub Actions secret.
+
+## Render Preview
+
+The Render Blueprint (`render.yaml`) deploys a static site, which Render offers at no compute charge. The site uses the same browser-local AI pipeline as GitHub Pages; it does not provision a paid web service. Free static sites still count against Render's included bandwidth and build-pipeline usage.
+
+The browser downloads the MediaPipe vision library and public model files from Google's CDN on demand. After that, webcam frames and local video stay on the device; they are not sent to Render or GitHub. Camera access requires HTTPS and the visitor's permission. Alerts and operator reviews exist only in the current page session and are not persisted.
+
+Render Free web services have only 512 MB RAM and 0.1 CPU and sleep after 15 minutes idle, so they are not suitable for this two-model YOLO backend. The free deployment avoids that limitation by performing inference in each visitor's browser. To deploy, connect the repository to Render and sync the Blueprint; no API URL or secret is required.
 
 ---
 
@@ -22,9 +30,12 @@ sentinel-ai/
 ├── frontend/
 │   ├── index.html          # Responsive Security Operations Center (SOC) dashboard
 │   ├── style.css           # Dark-mode desktop and mobile SOC styling
-│   └── app.js              # Zone drawer, device video uploads, triage & Chart.js
+│   ├── app.js              # Zone drawer, device video uploads, triage & Chart.js
+│   ├── pages-demo.js       # Static preview entry point (?mode=simulated for mock data)
+│   └── pages-local.js      # Browser-local MediaPipe detection, pose, and risk analysis
 ├── snapshots/              # Auto-saved annotated frames for triggered alerts
 ├── sample_videos/          # Uploaded or synthesized CCTV test videos
+├── Dockerfile              # Containerized FastAPI/YOLO service for Render
 ├── requirements.txt
 └── README.md
 ```
@@ -46,6 +57,11 @@ sentinel-ai/
      - `75–100` **CRITICAL INTRUDER** (Red box — saves annotated snapshot, logs to SQLite, triggers live banner & WebSocket push)
 4. **Human-in-the-Loop SOC Dashboard (`frontend/` & `database.py`)**:
    - Operators inspect snapshots, click 4 points on the live stream to redraw the restricted zone in real time, and mark alerts as **Confirmed Threat** or **False Alarm** to track live False-Positive Rate (FPR).
+
+### Free Static Preview
+The GitHub Pages and Render static builds use `frontend/pages-local.js`: MediaPipe EfficientDet Lite detects people, MediaPipe Pose Landmarker estimates posture, and browser-side IoU tracking and the same risk tiers power the overlay, alert queue, and timeline. No camera frames leave the browser. The static preview requires an internet connection to download the library and model assets the first time it is used.
+
+The old simulated dashboard is still available explicitly by adding `?mode=simulated` to the static site URL.
 
 ---
 
@@ -84,17 +100,31 @@ Then open your browser to:
 - **SOC Dashboard:** [http://127.0.0.1:8000](http://127.0.0.1:8000)
 - **Interactive API Docs (Swagger):** [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
 
+### Run the Docker Image
+From `sentinel-ai/`:
+```bash
+docker build -t sentinelai-api .
+docker run --rm -p 8000:10000 -e SENTINEL_DATA_DIR=/tmp/sentinelai sentinelai-api
+```
+The image downloads both YOLO weights during its build. The container starts the synthetic demo pipeline by default; open `http://127.0.0.1:8000`.
+Docker is optional for the free static deployment. It runs the full Python/YOLO backend locally and is not included in the free Render Blueprint.
+
 ---
 
 ## 3. REST & WebSocket API Reference
+
+These endpoints are for the optional local Docker/Python backend. The free static preview does not call them.
 
 | Method & Endpoint | Description |
 | :--- | :--- |
 | `GET /` | Serves the Security Operations Center (SOC) single-page dashboard. |
 | `GET /video_feed` | Live annotated MJPEG stream (`multipart/x-mixed-replace`). |
 | `POST /upload_video` | Upload `.mp4`, `.avi`, `.mov`, or `.mkv` clip (`file`) from desktop or mobile, or switch source (`?source=0` for webcam, `?source=demo` for demo clip). |
-| `POST /update_zone` | Update normalized polygon coordinates (`[[x,y], ...]`), `after_hours_mode`, and `dwell_threshold`. |
-| `POST /reset_zone` | Restore the default restricted-zone polygon. |
+| `POST /update_zone` | Update normalized polygon coordinates (`[[x,y], ...]`), `after_hours_mode`, and `dwell_threshold`. Public camera sessions must send `X-Camera-Session`. |
+| `POST /reset_zone` | Restore the default restricted-zone polygon. Public camera sessions must send `X-Camera-Session`. |
+| `POST /camera/session` | Reserve the single public browser-camera inference slot; returns a short-lived session token and limits. |
+| `POST /camera/session/{session_id}/frame` | Analyze one bounded JPEG frame in memory and return its annotated JPEG. Public demo only. |
+| `DELETE /camera/session/{session_id}` | Release the public browser-camera session. |
 | `GET /alerts` | Paginated alert history (`limit`, `offset`, `severity`, `status`) from SQLite. |
 | `POST /alerts/{id}/review` | Submit human operator review (`"Confirmed Threat"` or `"False Alarm"`). |
 | `GET /stats` | Live KPIs: persons tracked, noise filtered %, alert counts, FPR, and Chart.js timeline. |

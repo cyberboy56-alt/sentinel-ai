@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: sentinelai-preview
+    runtime: static
+    branch: main
+    rootDir: sentinel-ai
+    buildCommand: python build_static_preview.py
+    staticPublishPath: ./site
+    autoDeployTrigger: commit

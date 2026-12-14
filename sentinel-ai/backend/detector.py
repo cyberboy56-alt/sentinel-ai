@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import threading
 import time
 from collections import deque
@@ -22,8 +23,9 @@ from backend.threat_scorer import BehavioralSignals, ThreatAssessment, ThreatSco
 logger = logging.getLogger("sentinel.detector")
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-SNAPSHOTS_DIR = PROJECT_ROOT / "snapshots"
-SAMPLE_VIDEOS_DIR = PROJECT_ROOT / "sample_videos"
+DATA_DIR = Path(os.getenv("SENTINEL_DATA_DIR", str(PROJECT_ROOT)))
+SNAPSHOTS_DIR = DATA_DIR / "snapshots"
+SAMPLE_VIDEOS_DIR = DATA_DIR / "sample_videos"
 
 DEFAULT_ZONE_NORMALIZED: list[list[float]] = [
     [0.42, 0.30],
@@ -215,6 +217,7 @@ class SurveillancePipeline:
         self._det_model: Optional[YOLO] = None
         self._pose_model: Optional[YOLO] = None
         self._models_lock = threading.Lock()
+        self._inference_lock = threading.Lock()
 
         self._scorer = ThreatScorer()
         self._tracker = _create_tracker()
@@ -246,6 +249,7 @@ class SurveillancePipeline:
 
         # Live runtime telemetry
         self._running: bool = False
+        self._external_source_active: bool = False
         self._worker_thread: Optional[threading.Thread] = None
         self._latest_jpeg: Optional[bytes] = None
         self._frame_event = threading.Event()
@@ -394,8 +398,13 @@ class SurveillancePipeline:
                 normal_filtered_pct = 100.0
 
             return {
-                "monitoring_active": self._running and self._source_error is None,
-                "active_source": self._source_label,
+                "monitoring_active": (
+                    self._running or self._external_source_active
+                )
+                and self._source_error is None,
+                "active_source": (
+                    "Browser Camera" if self._external_source_active else self._source_label
+                ),
                 "source_error": self._source_error,
                 "current_fps": round(self._current_fps, 1),
                 "total_frames_analyzed": self._total_frames_analyzed,
@@ -415,6 +424,48 @@ class SurveillancePipeline:
                 "latest_critical_alert": self._latest_critical_alert,
                 "timeline_history": list(self._timeline_history),
             }
+
+    def set_external_source_active(self, active: bool) -> None:
+        """Mark a browser camera session active and reset per-session tracking state."""
+        with self._state_lock:
+            if self._external_source_active == active:
+                return
+            self._external_source_active = active
+            self._reset_tracking_state_locked()
+            self._active_tracks = []
+            self._current_fps = 0.0
+            self._latest_critical_alert = None
+            if active:
+                self._seen_tracker_ids.clear()
+                self._threat_tracker_ids.clear()
+                self._person_obs_total = 0
+                self._person_obs_normal = 0
+                self._timeline_history.clear()
+                self._last_timeline_sample_ts = 0.0
+            else:
+                self._latest_jpeg = None
+
+    def process_external_frame(self, frame: np.ndarray, dt_seconds: float) -> bytes:
+        """Analyze one in-memory browser frame without retaining it as an alert snapshot."""
+        with self._inference_lock:
+            started_at = time.perf_counter()
+            annotated = self.process_frame(
+                frame=frame,
+                dt_seconds=dt_seconds,
+                persist_alerts=False,
+            )
+            encode_ok, buffer = cv2.imencode(
+                ".jpg", annotated, [int(cv2.IMWRITE_JPEG_QUALITY), 78]
+            )
+            if not encode_ok:
+                raise RuntimeError("Unable to encode the analyzed camera frame.")
+
+            elapsed = max(0.001, time.perf_counter() - started_at)
+            with self._state_lock:
+                self._latest_jpeg = buffer.tobytes()
+                self._current_fps = 1.0 / elapsed
+            self._frame_event.set()
+            return buffer.tobytes()
 
     def _open_capture(self) -> bool:
         if self._cap is not None:
@@ -503,12 +554,13 @@ class SurveillancePipeline:
 
             frame_dt = (1.0 / source_fps) if is_file else min(0.5, wall_dt)
 
-            annotated_frame = self.process_frame(
-                frame=frame,
-                det_model=det_model,
-                pose_model=pose_model,
-                dt_seconds=frame_dt,
-            )
+            with self._inference_lock:
+                annotated_frame = self.process_frame(
+                    frame=frame,
+                    det_model=det_model,
+                    pose_model=pose_model,
+                    dt_seconds=frame_dt,
+                )
 
             encode_ok, buffer = cv2.imencode(
                 ".jpg", annotated_frame, [int(cv2.IMWRITE_JPEG_QUALITY), 82]
@@ -540,6 +592,7 @@ class SurveillancePipeline:
         det_model: Optional[YOLO] = None,
         pose_model: Optional[YOLO] = None,
         dt_seconds: float = 0.05,
+        persist_alerts: bool = True,
     ) -> np.ndarray:
         """Run detection, pose estimation, tracking, zone scoring, and HUD annotation."""
         if det_model is None or pose_model is None:
@@ -704,7 +757,7 @@ class SurveillancePipeline:
 
         # 5. Persist Suspicious / Critical alerts with cooldown debouncing
         for idx, assessment in enumerate(assessments):
-            if assessment.severity not in ("SUSPICIOUS", "CRITICAL"):
+            if not persist_alerts or assessment.severity not in ("SUSPICIOUS", "CRITICAL"):
                 continue
 
             should_log = False

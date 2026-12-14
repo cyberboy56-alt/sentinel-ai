@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import threading
 from datetime import datetime, timezone
@@ -10,7 +11,8 @@ from pathlib import Path
 from typing import Any, Optional
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_DB_PATH = PROJECT_ROOT / "sentinel_alerts.db"
+DATA_DIR = Path(os.getenv("SENTINEL_DATA_DIR", str(PROJECT_ROOT)))
+DEFAULT_DB_PATH = DATA_DIR / "sentinel_alerts.db"
 
 _DB_LOCK = threading.Lock()
 _DB_PATH: Path = DEFAULT_DB_PATH

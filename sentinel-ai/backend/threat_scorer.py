@@ -57,10 +57,10 @@ class ThreatScorer:
         # 1. Base detection confidence contribution (0-10 points)
         base_points = round(conf * 10.0, 2)
 
-        # 2. Restricted Zone intrusion (0 or 32 points)
+        # 2. Restricted Zone intrusion (0 or 40 points)
         zone_points = 0.0
         if signals.in_restricted_zone:
-            zone_points = 32.0
+            zone_points = 40.0
             reasons.append("Restricted Zone Breach")
 
         # 3. Loitering / Dwell Time contribution (0-35 points)

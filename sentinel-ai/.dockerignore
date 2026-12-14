@@ -1,0 +1,11 @@
+.venv
+__pycache__
+*.py[cod]
+*.db
+*.db-shm
+*.db-wal
+*.pt
+*.onnx
+site
+snapshots
+sample_videos
